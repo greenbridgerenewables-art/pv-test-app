@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Greenbridge PV Test App</title>
+    <style>
+        :root {
+            --primary-green: #2e7d32;
+            --error-red: #f87171;
+            --success-green: #4ade80;
+            --bg-gray: #f8f9fa;
+            --border-color: #cbd5e0;
+        }
+        body {
+            font-family: -apple-system, system-ui, sans-serif;
+            background-color: var(--bg-gray);
+            margin: 0;
+            padding: 10px;
+            color: #2d3748;
+        }
+        .container {
+            background: white;
+            max-width: 1150px;
+            margin: 0 auto;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid var(--primary-green);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        h2 { color: var(--primary-green); margin: 0; text-transform: uppercase; font-size: 1.2rem; }
+        
+        .section-title {
+            background: #edf2f7;
+            padding: 8px 12px;
+            font-weight: bold;
+            border-left: 4px solid var(--primary-green);
+            margin: 15px 0 10px 0;
+            font-size: 0.85rem;
+        }
+
+        .grid-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 0.7rem; font-weight: 700; margin-bottom: 3px; color: #4a5568; }
+        input, select, textarea {
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .table-container { 
+            overflow-x: auto; 
+            border: 1px solid var(--border-color); 
+            border-radius: 8px; 
+        }
+        table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+        th { background: #f1f5f9; padding: 8px; font-size: 0.65rem; text-align: left; border-bottom: 2px solid var(--border-color); }
+        td { padding: 6px; border-bottom: 1px solid #edf2f7; }
+        
+        .fail-highlight { background-color: var(--error-red) !important; color: white; }
+        .pass-highlight { background-color: var(--success-green) !important; color: #1a202c; }
+        
+        .calc-cell-volts { background-color: #fef3c7; font-weight: bold; font-size: 0.8rem; text-align: center; color: #92400e; }
+        .calc-cell-plain { font-weight: bold; font-size: 0.8rem; text-align: center; color: #2d3748; }
+
+        .btn-add {
+            background: var(--primary-green);
+            color: white; border: none; padding: 10px 18px;
+            border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px;
+        }
+        
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 25px;
+        }
+        
+        .btn-save {
+            padding: 15px; background: #1a202c;
+            color: white; border: none; border-radius: 8px;
+            font-size: 1rem; font-weight: bold; cursor: pointer;
+        }
+        .btn-save:hover { background: #2d3748; }
+
+        .btn-print {
+            padding: 15px; background: #3182ce;
+            color: white; border: none; border-radius: 8px;
+            font-size: 1rem; font-weight: bold; cursor: pointer;
+        }
+        .btn-print:hover { background: #2b6cb0; }
+        
+        .sld-example { font-style: italic; color: #718096; font-size: 0.75rem; margin-top: 5px; }
+
+        /* PRINT STYLES - Strips app UI for a clean PDF */
+        @media print {
+            body { background: white; padding: 0; }
+            .container { box-shadow: none; max-width: 100%; padding: 0; }
+            .btn-add, .button-group, .sld-example { display: none !important; }
+            input, select, textarea { border: none; border-bottom: 1px solid #000; border-radius: 0; padding: 4px; background: transparent; box-sizing: border-box; }
+            .table-container { border: none; overflow: visible; }
+            table { min-width: 100%; page-break-inside: auto; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .calc-cell-volts { background-color: #fef3c7 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .fail-highlight { background-color: var(--error-red) !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .pass-highlight { background-color: var(--success-green) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            textarea { border: 1px solid #cbd5e0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h2>Greenbridge Renewables</h2>
+            <small>PV Array Test Report (F43)</small>
+        </div>
+        <div style="text-align: right;">
+            <input type="text" id="refNum" placeholder="Reference No." style="width: 110px; padding: 5px;">
+        </div>
+    </header>
+
+    <form id="pvForm">
+        <div class="section-title">SITE & INSPECTION DETAILS</div>
+        <div class="grid-section">
+            <div class="input-group">
+                <label>Site Address</label>
+                <input type="text" placeholder="Installation Address">
+            </div>
+            <div class="input-group">
+                <label>Inspector</label>
+                <input type="text" placeholder="Engineer Name">
+            </div>
+            <div class="input-group">
+                <label>Date</label>
+                <input type="date">
+            </div>
+            <div class="input-group">
+                <label>Earth Continuity (where fitted)</label>
+                <select><option>Pass</option><option>Fail</option><option>N/A</option></select>
+            </div>
+        </div>
+
+        <div class="section-title">SCOPE & TEST INSTRUMENTS</div>
+        <div class="grid-section">
+            <div class="input-group">
+                <label>Description of work under test</label>
+                <textarea rows="2" placeholder="e.g. Initial verification of PV system..."></textarea>
+            </div>
+            <div class="input-group">
+                <label>Test Instruments</label>
+                <textarea rows="2" placeholder="Make, model, and serial numbers..."></textarea>
+            </div>
+        </div>
+
+        <div class="section-title">INVERTER & GENERATION METER</div>
+        <div class="grid-section">
+            <div class="input-group">
+                <label>Inverter Make/Model</label>
+                <input type="text" placeholder="e.g. SolarEdge">
+            </div>
+            <div class="input-group">
+                <label>Inverter Serial No.</label>
+                <input type="text" placeholder="S/N">
+            </div>
+            <div class="input-group">
+                <label>Gen Meter Make/Model</label>
+                <input type="text" placeholder="e.g. Elster">
+            </div>
+            <div class="input-group">
+                <label>Gen Meter Serial No.</label>
+                <input type="text" placeholder="S/N">
+            </div>
+        </div>
+
+        <div class="section-title">AC ISOLATOR</div>
+        <div class="grid-section">
+            <div class="input-group">
+                <label>Make/Model</label>
+                <input type="text">
+            </div>
+            <div class="input-group">
+                <label>Rating (A)</label>
+                <input type="number">
+            </div>
+            <div class="input-group">
+                <label>Location</label>
+                <input type="text">
+            </div>
+            <div class="input-group">
+                <label>Functional Check</label>
+                <select><option>Pass</option><option>Fail</option></select>
+            </div>
+        </div>
+
+        <div class="section-title">ARRAY ISOLATOR (DC)</div>
+        <div class="grid-section">
+            <div class="input-group">
+                <label>Rating (A)</label>
+                <input type="number">
+            </div>
+            <div class="input-group">
+                <label>Rating (V)</label>
+                <input type="number">
+            </div>
+            <div class="input-group">
+                <label>Location</label>
+                <input type="text">
+            </div>
+            <div class="input-group">
+                <label>Functional Check</label>
+                <select><option>Pass</option><option>Fail</option></select>
+            </div>
+        </div>
+
+        <div class="section-title">PV MODULE SPECIFICATIONS (STC)</div>
+        <div class="grid-section">
+            <div class="input-group">
+                <label>Module Make/Model</label>
+                <input type="text" id="masterModel" placeholder="e.g. Jinko 400W">
+            </div>
+            <div class="input-group">
+                <label>Module Voc STC (V)</label>
+                <input type="number" id="masterVoc" step="0.01" oninput="updateAllRows()" placeholder="V">
+            </div>
+            <div class="input-group">
+                <label>Module Isc STC (A)</label>
+                <input type="number" id="masterIsc" step="0.01" oninput="updateAllRows()" placeholder="A">
+            </div>
+        </div>
+
+        <div class="section-title">STRING TEST RESULTS</div>
+        <div class="table-container">
+            <table id="testTable">
+                <thead>
+                    <tr>
+                        <th>String Ref</th>
+                        <th>Panels</th>
+                        <th>Max String Volts (Voc x n x 1.15)</th>
+                        <th>Meas. Voc (V)</th>
+                        <th>Max String Current (Isc x 1.25)</th>
+                        <th>Meas. Isc (A)</th>
+                        <th>Irradiance</th>
+                        <th>Polarity</th>
+                        <th>Ins Res (Pos-E)</th>
+                        <th>Ins Res (Neg-E)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="test-row">
+                        <td><input type="text" value="1" style="width: 25px;"></td>
+                        <td><input type="number" class="row-qty" oninput="calculateRow(this)" style="width: 45px;"></td>
+                        <td class="calc-cell-volts row-max-voc">0.00</td>
+                        <td><input type="number" class="meas-voc" step="0.1" oninput="validateVoc(this)" style="width: 65px;"></td>
+                        <td class="calc-cell-plain row-max-isc">0.00</td>
+                        <td><input type="number" step="0.1" style="width: 65px;"></td>
+                        <td><input type="number" style="width: 55px;"></td>
+                        <td><select><option>Pass</option><option>Fail</option></select></td>
+                        <td><select><option>Pass</option><option>Fail</option></select></td>
+                        <td><select><option>Pass</option><option>Fail</option></select></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <button type="button" class="btn-add" onclick="addRow()">+ Add New String</button>
+
+        <div class="section-title">COMMENTS & AS-FITTED SLD VERIFICATION</div>
+        <div class="input-group">
+            <label>Verify SLD matches installation:</label>
+            <textarea id="comments" style="width: 100%; box-sizing: border-box;" rows="4" placeholder="Enter notes and SLD details here..."></textarea>
+            <div class="sld-example">Example SLD: PV PANELS - DC ISOLATORS - INVERTER - AC ISOLATOR (SIZE) - GEN METER - AC ISOLATOR - MAINS BOARD</div>
+        </div>
+
+        <div class="button-group">
+            <button type="submit" class="btn-save">VALIDATE DATA</button>
+            <button type="button" class="btn-print" onclick="window.print()">🖨️ PRINT / SAVE AS PDF</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    // Runs calculation for a specific row when Panel Qty changes
+    function calculateRow(inputElement) {
+        const row = inputElement.closest('tr');
+        const qty = parseFloat(inputElement.value) || 0;
+        const stcVoc = parseFloat(document.getElementById('masterVoc').value) || 0;
+        const stcIsc = parseFloat(document.getElementById('masterIsc').value) || 0;
+
+        const maxVoc = (stcVoc * qty * 1.15).toFixed(2);
+        const maxIsc = (stcIsc * 1.25).toFixed(2);
+
+        row.querySelector('.row-max-voc').innerText = maxVoc;
+        row.querySelector('.row-max-isc').innerText = maxIsc;
+
+        validateVoc(row.querySelector('.meas-voc'));
+    }
+
+    // Forces all rows to update if Master Module Specs are changed at the top
+    function updateAllRows() {
+        document.querySelectorAll('.row-qty').forEach(input => calculateRow(input));
+    }
+
+    // Validates Measured Voc against the expected Voc (STC Voc * Qty) with 5% tolerance
+    function validateVoc(input) {
+        const row = input.closest('tr');
+        const measured = parseFloat(input.value);
+        const qty = parseFloat(row.querySelector('.row-qty').value) || 0;
+        const stcVoc = parseFloat(document.getElementById('masterVoc').value) || 0;
+        const baseTarget = stcVoc * qty;
+        
+        if (!measured || !baseTarget) {
+            input.classList.remove('fail-highlight', 'pass-highlight');
+            return;
+        }
+
+        const diff = Math.abs((measured - baseTarget) / baseTarget);
+        
+        if (diff > 0.05) {
+            input.classList.add('fail-highlight');
+            input.classList.remove('pass-highlight');
+        } else {
+            input.classList.remove('fail-highlight');
+            input.classList.add('pass-highlight');
+        }
+    }
+
+    // Dynamically add a new row to the table
+    function addRow() {
+        const table = document.getElementById("testTable").getElementsByTagName('tbody')[0];
+        const rowCount = table.querySelectorAll('tr').length + 1;
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td><input type="text" value="${rowCount}" style="width: 25px;"></td>
+            <td><input type="number" class="row-qty" oninput="calculateRow(this)" style="width: 45px;"></td>
+            <td class="calc-cell-volts row-max-voc">0.00</td>
+            <td><input type="number" class="meas-voc" step="0.1" oninput="validateVoc(this)" style="width: 65px;"></td>
+            <td class="calc-cell-plain row-max-isc">0.00</td>
+            <td><input type="number" step="0.1" style="width: 65px;"></td>
+            <td><input type="number" style="width: 55px;"></td>
+            <td><select><option>Pass</option><option>Fail</option></select></td>
+            <td><select><option>Pass</option><option>Fail</option></select></td>
+            <td><select><option>Pass</option><option>Fail</option></select></td>
+        `;
+        table.appendChild(row);
+    }
+
+    // Handle form submit placeholder
+    document.getElementById('pvForm').onsubmit = function(e) {
+        e.preventDefault();
+        alert('Validation complete. You can now Print / Save as PDF.');
+    };
+</script>
+
+</body>
+</html>
