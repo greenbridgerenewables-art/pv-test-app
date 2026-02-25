@@ -106,20 +106,65 @@
         
         .sld-example { font-style: italic; color: #718096; font-size: 0.75rem; margin-top: 5px; }
 
-        /* PRINT STYLES - Strips app UI for a clean PDF */
+        /* ==================================================
+           PRINT STYLES - STRIPPED & FORCED LANDSCAPE FOR PDF
+           ================================================== */
         @media print {
-            body { background: white; padding: 0; }
+            @page { 
+                size: landscape; /* Forces landscape orientation on iPad/Desktop */
+                margin: 10mm; 
+            }
+            body { background: white; padding: 0; font-size: 12px; }
             .container { box-shadow: none; max-width: 100%; padding: 0; }
+            
+            /* Hide UI elements that shouldn't be printed */
             .btn-add, .button-group, .sld-example { display: none !important; }
-            input, select, textarea { border: none; border-bottom: 1px solid #000; border-radius: 0; padding: 4px; background: transparent; box-sizing: border-box; }
-            .table-container { border: none; overflow: visible; }
-            table { min-width: 100%; page-break-inside: auto; }
+            
+            /* Simplify inputs for print */
+            input, select, textarea { 
+                border: none; 
+                border-bottom: 1px solid #000; 
+                border-radius: 0; 
+                padding: 2px 4px; 
+                background: transparent; 
+                box-sizing: border-box;
+                font-size: 11px;
+                color: #000;
+            }
+            select { appearance: none; -webkit-appearance: none; }
+            
+            /* Overhaul grid spacing to fit one page better */
+            .section-title { margin: 15px 0 5px 0; padding: 4px 8px; border-left-width: 3px; font-size: 11px; }
+            .grid-section { gap: 8px; margin-bottom: 8px; }
+            
+            /* Table Print Fixes */
+            .table-container { border: none; overflow: visible; width: 100%; margin-top: 5px; }
+            table { 
+                width: 100%; 
+                min-width: 0 !important; /* Strips the 1100px lock */
+                page-break-inside: auto; 
+            }
             tr { page-break-inside: avoid; page-break-after: auto; }
+            th, td { 
+                padding: 4px; 
+                font-size: 10px; 
+                border: 1px solid #cbd5e0 !important; 
+            }
+            
+            /* Override hardcoded inline input widths inside the table */
+            table input, table select {
+                width: 100% !important;
+                min-width: 0 !important;
+                padding: 2px;
+            }
+            
+            /* Maintain background colors for highlights */
             th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .calc-cell-volts { background-color: #fef3c7 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .fail-highlight { background-color: var(--error-red) !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .pass-highlight { background-color: var(--success-green) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            textarea { border: 1px solid #cbd5e0; }
+            
+            textarea { border: 1px solid #cbd5e0; resize: none; }
         }
     </style>
 </head>
